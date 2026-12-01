@@ -931,40 +931,37 @@ export function registerIpcHandlers(): void {
       }
       const controller = new AbortController()
       recordingExportControllers.set(e.sender.id, controller)
+      let item: LibraryItem
       try {
-        const item = await recording.export(
+        item = await recording.export(
           validate.videoExportOptions(opts),
           validate.recordingMeta(meta),
-          (percent) => {
-            e.sender.send(IPC.recordProgress, { percent })
-            broadcast(IPC.recordProgress, { percent })
-          },
+          (percent) => broadcast(IPC.recordProgress, { percent }),
           controller.signal
         )
-        closeHudWindow()
-        refreshTray()
-        if (item) {
-          broadcast(IPC.libraryChanged)
-          showQuickAccessItem(item)
-          broadcast(IPC.toast, {
-            kind: 'success',
-            message: 'Recording saved',
-            detail: item.filePath
-          })
-        }
-        return item
       } catch (err) {
-        await recording.preserveFailure((err as Error).message)
+        const message = (err as Error).message
+        await recording.preserveFailure(message)
         refreshTray()
         broadcast(IPC.toast, {
           kind: 'error',
-          message: 'Could not encode the recording — the raw video was preserved',
-          detail: (err as Error).message
+          message: 'Could not export the recording',
+          detail: message
         })
-        return null
+        return { ok: false, error: message }
       } finally {
         recordingExportControllers.delete(e.sender.id)
       }
+      closeHudWindow()
+      refreshTray()
+      broadcast(IPC.libraryChanged)
+      showQuickAccessItem(item)
+      broadcast(IPC.toast, {
+        kind: 'success',
+        message: 'Recording saved',
+        detail: item.filePath
+      })
+      return { ok: true, item }
     }
   )
 

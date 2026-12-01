@@ -7,7 +7,7 @@ import type { RecordingMediaCapabilities, VideoExportOptions } from '@shared/typ
 import { aspectCanvasDimensions } from '@shared/recording-polish'
 import { tempDir } from '../store/paths'
 import { bundledFfmpegPath, bundledFfprobePath } from './ffmpeg-path'
-import { classifyFfmpegError } from './ffmpeg-errors'
+import { classifyFfmpegError, ffmpegFailureKind } from './ffmpeg-errors'
 import { reviewPlaybackCopyArgs, reviewPlaybackPath } from './review-playback'
 
 /** Recording export is intentionally restricted to ClipThat's audited bundle. */
@@ -36,6 +36,15 @@ export interface FfmpegProgress {
 function parseTime(value: string): number {
   const [h, m, s] = value.split(':')
   return (Number(h) * 3600 + Number(m) * 60 + Number(s)) * 1000
+}
+
+class FfmpegProcessError extends Error {
+  readonly kind: ReturnType<typeof ffmpegFailureKind>
+
+  constructor(diagnostic: string) {
+    super(classifyFfmpegError(diagnostic))
+    this.kind = ffmpegFailureKind(diagnostic)
+  }
 }
 
 function runFfmpeg(
@@ -84,8 +93,7 @@ function runFfmpeg(
     child.on('close', (code) => {
       if (cancelled) finish(new FfmpegCancelledError())
       else if (code === 0) finish()
-      else
-        finish(new Error(classifyFfmpegError(`ffmpeg exited with ${code}\n${stderr.slice(-1500)}`)))
+      else finish(new FfmpegProcessError(`ffmpeg exited with ${code}\n${stderr}`))
     })
   })
 }
@@ -188,6 +196,13 @@ const VIDEOTOOLBOX_QUALITY: Record<VideoExportOptions['quality'], string> = {
   high: '65'
 }
 
+// Large Retina captures can select a VideoToolbox encoder that only accepts a bitrate.
+const VIDEOTOOLBOX_BITRATE: Record<VideoExportOptions['quality'], string> = {
+  low: '8M',
+  medium: '16M',
+  high: '24M'
+}
+
 const MEDIA_FOUNDATION_QUALITY: Record<VideoExportOptions['quality'], string> = {
   low: '45',
   medium: '70',
@@ -195,7 +210,6 @@ const MEDIA_FOUNDATION_QUALITY: Record<VideoExportOptions['quality'], string> = 
 }
 
 let encodersPromise: Promise<Set<string>> | null = null
-const failedHardwareEncoders = new Set<string>()
 
 function availableEncoders(): Promise<Set<string>> {
   if (encodersPromise) return encodersPromise
@@ -225,28 +239,21 @@ interface HardwareEncoder {
   args: string[]
 }
 
+function videoToolboxArgs(quality: VideoExportOptions['quality'], bitrate: boolean): string[] {
+  const rate = bitrate
+    ? ['-b:v', VIDEOTOOLBOX_BITRATE[quality]]
+    : ['-q:v', VIDEOTOOLBOX_QUALITY[quality]]
+  return ['-c:v', 'h264_videotoolbox', ...rate, '-allow_sw', '1', '-profile:v', 'high']
+}
+
 function hardwareH264Candidates(quality: VideoExportOptions['quality']): HardwareEncoder[] {
   if (process.platform === 'darwin') {
-    return [
-      {
-        name: 'h264_videotoolbox',
-        args: [
-          '-c:v',
-          'h264_videotoolbox',
-          '-q:v',
-          VIDEOTOOLBOX_QUALITY[quality],
-          '-allow_sw',
-          '1',
-          '-profile:v',
-          'high'
-        ]
-      }
-    ]
+    return [{ name: 'h264_videotoolbox', args: videoToolboxArgs(quality, false) }]
   }
   if (process.platform === 'win32') {
     const qp = CRF[quality]
     // A user-provided Windows FFmpeg may advertise all three vendor encoders. A candidate
-    // can still fail when its matching GPU is absent, so failures are remembered and the
+    // can still fail when its matching GPU is absent, so the
     // next encoder (ultimately libx264) is tried without changing the export settings.
     return [
       {
@@ -341,17 +348,26 @@ export async function toMp4(
     output
   ]
 
+  const encode = (codec: string[]) =>
+    runFfmpeg([...beforeCodec, ...codec, ...afterCodec], totalMs, onProgress, signal)
   const available = await availableEncoders()
+  let lastError: Error | undefined
   for (const encoder of hardwareH264Candidates(opts.quality)) {
-    if (!available.has(encoder.name) || failedHardwareEncoders.has(encoder.name)) continue
+    if (!available.has(encoder.name)) continue
     try {
-      await runFfmpeg([...beforeCodec, ...encoder.args, ...afterCodec], totalMs, onProgress, signal)
+      await encode(encoder.args)
       console.log(`[ffmpeg] MP4 encoded with ${encoder.name}`)
       return output
     } catch (err) {
-      if (err instanceof FfmpegCancelledError) throw err
-      failedHardwareEncoders.add(encoder.name)
-      console.warn(`[ffmpeg] ${encoder.name} unavailable; falling back`, (err as Error).message)
+      if (!(err instanceof FfmpegProcessError)) throw err
+      if (err.kind === 'rate-control' && encoder.name === 'h264_videotoolbox') {
+        await encode(videoToolboxArgs(opts.quality, true))
+        return output
+      }
+      if (process.platform === 'darwin' || ['space', 'permission', 'input'].includes(err.kind))
+        throw err
+      lastError = err
+      console.warn(`[ffmpeg] ${encoder.name} failed`, err.message)
     }
   }
 
@@ -362,25 +378,11 @@ export async function toMp4(
   }
 
   if (available.has('libx264')) {
-    await runFfmpeg(
-      [
-        ...beforeCodec,
-        '-c:v',
-        'libx264',
-        '-preset',
-        'veryfast',
-        '-crf',
-        CRF[opts.quality],
-        ...afterCodec
-      ],
-      totalMs,
-      onProgress,
-      signal
-    )
+    await encode(['-c:v', 'libx264', '-preset', 'veryfast', '-crf', CRF[opts.quality]])
     return output
   }
 
-  throw new Error('No compatible H.264 encoder is available for MP4 export.')
+  throw lastError ?? new Error('No compatible H.264 encoder is available for MP4 export.')
 }
 
 /** Two-pass palette GIF — the only way to get a GIF that doesn't look like 1998. */

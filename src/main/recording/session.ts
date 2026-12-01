@@ -251,7 +251,8 @@ class RecordingSession extends EventEmitter {
       durationMs: Math.max(1, this.accumulatedMs),
       failure: message
     })
-    if (recovery.byteSize > 0) await remuxWebmForPlayback(recovery.rawPath)
+    if (recovery.byteSize > 0 && !recovery.playbackPath)
+      await remuxWebmForPlayback(recovery.rawPath)
     return this.store().get(this.sessionId) ?? recovery
   }
 
@@ -283,10 +284,10 @@ class RecordingSession extends EventEmitter {
     meta: { width: number; height: number; durationMs: number; posterDataUrl?: string },
     onProgress?: (percent: number) => void,
     signal?: AbortSignal
-  ): Promise<LibraryItem | null> {
+  ): Promise<LibraryItem> {
     if (this.state !== 'encoding') throw new Error('No recording is ready to export')
     const input = this.rawPath
-    if (!input) return null
+    if (!input) throw new Error('The raw recording is unavailable')
 
     const name = formatFilename(settings.get().filenameTemplate)
     const output = join(recordingsDir(), `${randomUUID()}.${opts.format}`)
@@ -300,7 +301,6 @@ class RecordingSession extends EventEmitter {
       else await toWebm(input, output, opts, total, progress, signal)
     } catch (err) {
       await fs.rm(output, { force: true }).catch(() => {})
-      this.emit('error', err)
       throw err
     }
 

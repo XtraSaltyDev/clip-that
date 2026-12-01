@@ -1,6 +1,6 @@
 {
   "name": "clipthat",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "ClipThat — privacy-first local screen capture, annotation and recording",
   "main": "./out/main/index.js",
   "author": "ClipThat",
