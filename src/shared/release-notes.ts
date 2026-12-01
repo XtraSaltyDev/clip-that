@@ -512,6 +512,17 @@ export const RELEASE_NOTES = [
         body: 'Review shows the reason an export failed. You can retry the preserved recording in the same session, including after freeing disk space.'
       }
     ]
+  },
+  {
+    version: '0.2.3',
+    title: 'Find and back up raw recordings',
+    summary: 'See original recording files from the Library, recording review or recovery.',
+    items: [
+      {
+        title: 'Raw recording files',
+        body: 'Check the filename, size, modification time and status of each original WebM. Show in Finder makes it easy to copy a backup before saving or discarding a recording.'
+      }
+    ]
   }
 ] as const satisfies readonly ReleaseNotes[]
 
