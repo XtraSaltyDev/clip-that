@@ -146,6 +146,14 @@ class RecordingSession extends EventEmitter {
     return this.store().list()
   }
 
+  rawFiles() {
+    return this.store().rawFiles(this.status())
+  }
+
+  rawFileToReveal(id: string): Promise<string | null> {
+    return this.store().rawFileToReveal(id)
+  }
+
   ownsRawPath(filePath: string): boolean {
     return this.recoveryStore?.ownsRawPath(filePath) ?? false
   }

@@ -26,6 +26,7 @@ import type {
   GuideSummary,
   OcrResult,
   RecoverableRecording,
+  RawRecordingFile,
   RecordingOptions,
   RecordingPreflight,
   RecordingMediaCapabilities,
@@ -258,6 +259,9 @@ const api = {
     }): Promise<RecoverableRecording> => ipcRenderer.invoke(IPC.recordFinalize, meta),
     preserveFailure: (message: string): Promise<RecoverableRecording | null> =>
       ipcRenderer.invoke(IPC.recordPreserveFailure, message),
+    rawFiles: (): Promise<RawRecordingFile[]> => ipcRenderer.invoke(IPC.recordRawFiles),
+    revealRawFile: (id: string): Promise<boolean> =>
+      ipcRenderer.invoke(IPC.recordRevealRawFile, id),
     recoveries: (): Promise<RecoverableRecording[]> => ipcRenderer.invoke(IPC.recordRecoveries),
     recover: (id: string): Promise<RecoverableRecording> =>
       ipcRenderer.invoke(IPC.recordRecover, id),

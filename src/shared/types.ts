@@ -651,6 +651,15 @@ export interface RecordingStatus {
 
 export type RecoverableRecordingState = 'recording' | 'ready' | 'failed'
 
+export interface RawRecordingFile {
+  id: string
+  fileName: string
+  byteSize: number
+  modifiedAt: number
+  state:
+    'starting' | 'recording' | 'paused' | 'stopped' | 'ready' | 'failed' | 'interrupted' | 'unknown'
+}
+
 /** A raw WebM kept outside renderer memory until it is exported or explicitly discarded. */
 export interface RecoverableRecording {
   id: string

@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs'
 import { promises as fs } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import type {
+  RawRecordingFile,
+  RecordingStatus,
   RecoverableRecording,
   RecoverableRecordingState,
   RecordingOptions
@@ -10,6 +12,33 @@ import type {
 import { reviewPlaybackPath } from './review-playback'
 
 const MANIFEST_VERSION = 1
+const RAW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function statEntry(path: string) {
+  return fs.lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+}
+
+function fileState(
+  manifest: RecordingManifest | undefined,
+  active: RecordingStatus
+): RawRecordingFile['state'] {
+  if (!manifest) return 'unknown'
+  if (manifest.state !== 'recording') return manifest.state
+  if (active.sessionId !== manifest.id) return 'interrupted'
+  switch (active.state) {
+    case 'countdown':
+      return 'starting'
+    case 'encoding':
+      return 'stopped'
+    case 'idle':
+      return 'interrupted'
+    default:
+      return active.state
+  }
+}
 
 interface RecordingManifest {
   version: typeof MANIFEST_VERSION
@@ -135,6 +164,42 @@ export class RecordingRecoveryStore {
       .filter((manifest) => manifest.byteSize > 0)
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map((manifest) => this.publicValue(manifest))
+  }
+
+  // Include orphaned originals too: a crash can leave a WebM without a usable manifest.
+  // Only inspect directory entries and file metadata. Previews are never candidates.
+  async rawFiles(active: RecordingStatus): Promise<RawRecordingFile[]> {
+    if (!(await this.hasRawDirectory())) return []
+    const entries = await fs.readdir(this.root, { withFileTypes: true })
+    const files: RawRecordingFile[] = []
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.webm')) continue
+      const id = entry.name.slice(0, -5)
+      if (!RAW_ID.test(id)) continue
+      const stat = await statEntry(this.rawPath(id))
+      if (!stat?.isFile()) continue
+      files.push({
+        id,
+        fileName: entry.name,
+        byteSize: stat.size,
+        modifiedAt: stat.mtimeMs,
+        state: fileState(this.manifests.get(id), active)
+      })
+    }
+    return files.sort((a, b) => b.modifiedAt - a.modifiedAt || a.id.localeCompare(b.id))
+  }
+
+  async rawFileToReveal(id: string): Promise<string | null> {
+    if (!RAW_ID.test(id) || !(await this.hasRawDirectory())) return null
+    const path = this.rawPath(id)
+    const stat = await statEntry(path)
+    return stat?.isFile() ? path : null
+  }
+
+  private async hasRawDirectory(): Promise<boolean> {
+    const stat = await statEntry(this.root)
+    if (stat && !stat.isDirectory()) throw new Error('The raw recording folder is unavailable.')
+    return Boolean(stat)
   }
 
   remove(id: string): Promise<void> {

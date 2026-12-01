@@ -31,6 +31,7 @@ import CommandPalette, { type Command } from '../shared/CommandPalette'
 import { groupLibraryItems, libraryEmptyState, libraryGridColumns } from './layout'
 import GuideWorkspace from './GuideWorkspace'
 import CollectionDialog from './CollectionDialog'
+import RawRecordingsDialog from '../shared/RawRecordingsDialog'
 import { useDebouncedValue, useSurfacePreference } from '../shared/preferences'
 import ConfirmDialog from '../shared/ConfirmDialog'
 
@@ -48,6 +49,7 @@ export default function App(): React.ReactElement {
   const [items, setItems] = useState<LibraryItemView[]>([])
   const [guides, setGuides] = useState<GuideSummary[]>([])
   const [showGuides, setShowGuides] = useState(false)
+  const [showRawFiles, setShowRawFiles] = useState(false)
   const [showTrash, setShowTrash] = useState(false)
   const [openGuideId, setOpenGuideId] = useState<string | null>(null)
   const [tags, setTags] = useState<string[]>([])
@@ -482,7 +484,8 @@ export default function App(): React.ReactElement {
       !importOpen &&
       !comparison &&
       !deleteItems.length &&
-      !collectionDraft
+      !collectionDraft &&
+      !showRawFiles
   )
 
   useHotkeys(
@@ -506,7 +509,8 @@ export default function App(): React.ReactElement {
       !importOpen &&
       !comparison &&
       !deleteItems.length &&
-      !collectionDraft
+      !collectionDraft &&
+      !showRawFiles
   )
 
   const commands = useMemo<Command[]>(
@@ -553,6 +557,14 @@ export default function App(): React.ReactElement {
         group: 'Capture',
         icon: 'record',
         run: () => api.system.window('record')
+      },
+      {
+        id: 'library.raw-recordings',
+        title: 'Raw recording files',
+        group: 'Library',
+        icon: 'folder',
+        keywords: 'backup original session webm reveal',
+        run: () => setShowRawFiles(true)
       },
       {
         id: 'library.trash',
@@ -1041,6 +1053,9 @@ export default function App(): React.ReactElement {
                 {label}
               </button>
             ))}
+            <button className="lib-nav" onClick={() => setShowRawFiles(true)}>
+              <Icon name="folder" size={15} /> Raw recording files
+            </button>
           </div>
 
           {!showGuides && (
@@ -1367,6 +1382,8 @@ export default function App(): React.ReactElement {
         onClose={() => setPaletteOpen(false)}
         placeholder="Search captures, filters and actions…"
       />
+
+      {showRawFiles && <RawRecordingsDialog onClose={() => setShowRawFiles(false)} />}
 
       {collectionDraft && (
         <CollectionDialog
