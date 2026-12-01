@@ -10,6 +10,7 @@ import type {
 } from '@shared/types'
 import { DEFAULT_RECORDING } from '@shared/defaults'
 import { api } from '../shared/api'
+import RawRecordingsDialog from '../shared/RawRecordingsDialog'
 import { Icon } from '../shared/icons'
 import { Segmented, Slider, Toggle, formatDuration, useTheme } from '../shared/ui'
 import {
@@ -78,6 +79,7 @@ export default function Recorder(): React.ReactElement {
   const [progress, setProgress] = useState(0)
 
   const [recoveries, setRecoveries] = useState<RecoverableRecording[]>([])
+  const [showRawFiles, setShowRawFiles] = useState(false)
   const [activeRecovery, setActiveRecovery] = useState<RecoverableRecording | null>(null)
   const [mediaUrl, setMediaUrl] = useState<string | null>(null)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
@@ -558,6 +560,20 @@ export default function Recorder(): React.ReactElement {
     )
   }
 
+  const rawFilesControl = (
+    <>
+      <button className="btn ghost" onClick={() => setShowRawFiles(true)}>
+        <Icon name="folder" size={14} /> Raw files
+      </button>
+      {showRawFiles && (
+        <RawRecordingsDialog
+          currentId={activeRecovery?.id}
+          onClose={() => setShowRawFiles(false)}
+        />
+      )}
+    </>
+  )
+
   if (phase === 'recovery') {
     return (
       <div className="hud-card hud-recovery">
@@ -598,6 +614,7 @@ export default function Recorder(): React.ReactElement {
           ))}
         </div>
         <footer>
+          {rawFilesControl}
           <span className="spacer" />
           <button className="btn" onClick={() => setPhase('setup')}>
             Record new
@@ -721,6 +738,7 @@ export default function Recorder(): React.ReactElement {
           <button className="btn ghost" onClick={discard}>
             Discard
           </button>
+          {rawFilesControl}
           <span className="spacer" />
           <button
             className="btn primary"

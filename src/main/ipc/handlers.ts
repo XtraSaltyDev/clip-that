@@ -907,6 +907,14 @@ export function registerIpcHandlers(): void {
     recording.preserveFailure(validate.recordingFailure(message))
   )
 
+  secureHandle(IPC.recordRawFiles, ['library', 'hud'], () => recording.rawFiles())
+  secureHandle(IPC.recordRevealRawFile, ['library', 'hud'], async (_e, id: unknown) => {
+    const file = await recording.rawFileToReveal(validate.idValue(id, 'raw recording id'))
+    if (!file) return false
+    revealFile(file)
+    return true
+  })
+
   secureHandle(IPC.recordRecoveries, ['hud'], () => recording.recoveries())
 
   secureHandle(IPC.recordRecover, ['hud'], async (_e, id: unknown) =>

@@ -101,6 +101,8 @@ export const IPC = {
   recordAppendChunk: 'record:append-chunk',
   recordFinalize: 'record:finalize',
   recordPreserveFailure: 'record:preserve-failure',
+  recordRawFiles: 'record:raw-files',
+  recordRevealRawFile: 'record:reveal-raw-file',
   recordRecoveries: 'record:recoveries',
   recordRecover: 'record:recover',
   recordDiscardRecovery: 'record:discard-recovery',

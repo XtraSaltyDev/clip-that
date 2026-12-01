@@ -123,6 +123,10 @@ Screen, window, or selected region, 15–60 fps, microphone, a circular
 follows your cursor with a dead-zone, so recordings read like produced video instead of a
 raw screen dump. Floating controller with pause/resume, then a
 review step with trimming and export to **MP4 (H.264)**, **GIF** (two-pass palette), or **WebM**.
+Open **Library → Raw recording files**, or **Raw files** in recording review or recovery, to see
+the original WebM files and reveal one in your file manager. To back up an original, stop
+recording and copy it before saving the export or discarding the session. Failed exports keep
+the raw file for retry. Saved exports appear under **Library → Recordings**.
 The window source list refreshes when Window mode is selected or the recorder regains focus,
 and also exposes a manual refresh after apps or Spaces change.
 Library recordings open in ClipThat's video editor, where trim drafts persist, a selection can
