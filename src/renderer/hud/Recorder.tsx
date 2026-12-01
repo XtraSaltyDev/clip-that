@@ -418,7 +418,7 @@ export default function Recorder(): React.ReactElement {
       const poster = await posterFromUrl(mediaUrl, trim[0] + 200)
       const knownDuration = Math.max(1, duration, activeRecovery?.durationMs ?? 0)
       const hasTrim = trim[1] > trim[0]
-      const item = await api.recording.export(
+      const result = await api.recording.export(
         {
           format,
           quality,
@@ -434,9 +434,8 @@ export default function Recorder(): React.ReactElement {
           posterDataUrl: poster
         }
       )
-      if (item) api.hud.close()
-      else {
-        setError('Encoding failed. The raw recording is still available to retry.')
+      if (!result.ok) {
+        setError(result.error)
         setPhase('review')
       }
     } catch (error) {

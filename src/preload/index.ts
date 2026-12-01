@@ -266,7 +266,8 @@ const api = {
     export: (
       opts: VideoExportOptions,
       meta: { width: number; height: number; durationMs: number; posterDataUrl?: string }
-    ): Promise<LibraryItem | null> => ipcRenderer.invoke(IPC.recordExport, opts, meta),
+    ): Promise<{ ok: true; item: LibraryItem } | { ok: false; error: string }> =>
+      ipcRenderer.invoke(IPC.recordExport, opts, meta),
     cancelExport: (): Promise<boolean> => ipcRenderer.invoke(IPC.recordCancelExport),
     onCommand: (handler: (payload: { command: string; options?: RecordingOptions }) => void) =>
       on(IPC.recordHudCommand, handler),

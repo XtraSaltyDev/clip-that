@@ -500,6 +500,18 @@ export const RELEASE_NOTES = [
         body: 'ClipThat switches to your system’s default microphone when it becomes available. The recording controls show when the mic is disconnected and when the default mic is in use.'
       }
     ]
+  },
+  {
+    version: '0.2.2',
+    title: 'More reliable MP4 recording exports',
+    summary:
+      'High-resolution recordings can use an alternate H.264 bitrate setting when macOS rejects the selected quality mode.',
+    items: [
+      {
+        title: 'Retry a recording export',
+        body: 'Review shows the reason an export failed. You can retry the preserved recording in the same session, including after freeing disk space.'
+      }
+    ]
   }
 ] as const satisfies readonly ReleaseNotes[]
 
